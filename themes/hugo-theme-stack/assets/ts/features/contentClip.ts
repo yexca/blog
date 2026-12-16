@@ -36,6 +36,7 @@ const cardQuery = [
 const headerGap = 12;
 
 let container: HTMLElement | null = null;
+let backdrop: HTMLElement | null = null;
 let frame = 0;
 let lastBand = '';
 
@@ -50,12 +51,19 @@ function getContainer() {
     return container;
 }
 
+/// The band is set on .site-backdrop, the only element that reads it, and not on the root:
+/// a custom property changed on the root makes the browser recalculate the style of the
+/// whole document, and this runs on nearly every frame of a scroll.
 function setBand(value: string) {
-    if (value === lastBand) return;
+    if (!backdrop || !backdrop.isConnected) {
+        backdrop = document.querySelector('.site-backdrop') as HTMLElement | null;
+        lastBand = '';
+    }
+    if (!backdrop || value === lastBand) return;
     lastBand = value;
 
-    if (value) document.documentElement.style.setProperty('--content-clip-band', value);
-    else document.documentElement.style.removeProperty('--content-clip-band');
+    if (value) backdrop.style.setProperty('--content-clip-band', value);
+    else backdrop.style.removeProperty('--content-clip-band');
 }
 
 function update() {
