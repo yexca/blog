@@ -2905,6 +2905,33 @@
       "sourceHash": "sha256:e23c07922492e61ca27b3a6b66ae9e20b404b2e2c1bf10805bc7a5417c28e651",
       "promptVersion": 1
     },
+    "posts/2026/2026-12-17 Go-race-detector.md": {
+      "translations": {
+        "en": {
+          "sourceHash": "sha256:bc9b963fba9962a365ccf349eccd48f779a61ca4fc63ab2cd4ab72b39466860f",
+          "status": "current",
+          "provider": "gemini-yexca",
+          "model": "gemini-3.6-flash",
+          "updatedAt": "2026-12-17T12:48:46.652Z"
+        },
+        "ja": {
+          "sourceHash": "sha256:bc9b963fba9962a365ccf349eccd48f779a61ca4fc63ab2cd4ab72b39466860f",
+          "status": "current",
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "updatedAt": "2026-12-17T12:55:05.341Z"
+        },
+        "zh-tw": {
+          "sourceHash": "sha256:bc9b963fba9962a365ccf349eccd48f779a61ca4fc63ab2cd4ab72b39466860f",
+          "status": "current",
+          "provider": "gemini-kano",
+          "model": "gemini-3.6-flash",
+          "updatedAt": "2026-12-17T12:45:48.987Z"
+        }
+      },
+      "sourceHash": "sha256:bc9b963fba9962a365ccf349eccd48f779a61ca4fc63ab2cd4ab72b39466860f",
+      "promptVersion": 1
+    },
     "posts/Elasticsearch/2025-01-29-Elasticsearch-1.md": {
       "translations": {
         "en": {
@@ -6230,5 +6257,5 @@
       "promptVersion": 1
     }
   },
-  "updatedAt": "2026-11-18T10:46:36.020Z"
+  "updatedAt": "2026-12-17T12:55:05.466Z"
 }
