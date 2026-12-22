@@ -2932,6 +2932,33 @@
       "sourceHash": "sha256:bc9b963fba9962a365ccf349eccd48f779a61ca4fc63ab2cd4ab72b39466860f",
       "promptVersion": 1
     },
+    "posts/2026/2026-12-22 HiddenInspector.md": {
+      "translations": {
+        "en": {
+          "sourceHash": "sha256:7289a8a3e202cf2fb62e154b802350e4c5fd701066f8f7e8260bc0818fee5407",
+          "status": "current",
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "updatedAt": "2026-12-22T11:40:20.634Z"
+        },
+        "ja": {
+          "sourceHash": "sha256:7289a8a3e202cf2fb62e154b802350e4c5fd701066f8f7e8260bc0818fee5407",
+          "status": "current",
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "updatedAt": "2026-12-22T11:41:01.349Z"
+        },
+        "zh-tw": {
+          "sourceHash": "sha256:7289a8a3e202cf2fb62e154b802350e4c5fd701066f8f7e8260bc0818fee5407",
+          "status": "current",
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "updatedAt": "2026-12-22T11:39:03.915Z"
+        }
+      },
+      "sourceHash": "sha256:7289a8a3e202cf2fb62e154b802350e4c5fd701066f8f7e8260bc0818fee5407",
+      "promptVersion": 1
+    },
     "posts/Elasticsearch/2025-01-29-Elasticsearch-1.md": {
       "translations": {
         "en": {
@@ -6257,5 +6284,5 @@
       "promptVersion": 1
     }
   },
-  "updatedAt": "2026-12-17T12:55:05.466Z"
+  "updatedAt": "2026-12-22T11:41:01.453Z"
 }
