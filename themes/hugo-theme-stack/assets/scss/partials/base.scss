@@ -10,6 +10,10 @@ html {
 
     @media (pointer: coarse) {
         --viewport-overscan: 120px;
+        /// Past either end of the document (the status bar at the top of the page) Safari
+        /// paints nothing but this colour; the tinted top edge of the image
+        /// (helper/background-edge.html) makes the strip continue the picture.
+        background-color: var(--body-background-edge, var(--body-background));
     }
 }
 

@@ -56,6 +56,12 @@
   viewport; a fixed or sticky *element* on a screen edge makes Safari paint the bar in
   a flat colour, so the layers are pseudo-elements; `overflow: clip` on the wrapper
   keeps the overscan from lengthening the page.
+- Past either end of the document (the status bar while the page is at the top)
+  Safari paints only the root background colour, never an image. On touch screens
+  `html` therefore takes `--body-background-edge`: the tinted top-edge colour of the
+  (mobile) background image, sampled at build time by
+  `_partials/helper/background-edge.html` (called from `head/style.html`). Without a
+  readable image it falls back to `--body-background`.
 - The sidebar profile uses `params.author.name` for the displayed author name. On
   phone layouts it is shown only on language home pages.
 - The ToC markup comes from `_partials/article/components/toc.html` (Hugo's

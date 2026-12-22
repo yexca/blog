@@ -1,0 +1,48 @@
+{{- /*
+    Colour of the background image's top edge under the light and dark tints. iOS Safari 26
+    fills the strip above the document (the status bar at the top of the page) with the root
+    background colour only, so base.scss paints the root in this colour on touch screens to
+    carry the image into that strip.
+
+    Context: dict "src" (image URL, or an assets/ path when "local") "local" "light" "dark"
+    (tints such as "rgba(245, 245, 250, 0.38)").
+    Returns a dict with "light" and "dark" rgb() strings; empty when the image cannot be read.
+*/ -}}
+{{- $result := dict -}}
+{{- $image := "" -}}
+{{- if .local -}}
+    {{- $image = resources.Get (strings.TrimPrefix "/" .src) -}}
+{{- else -}}
+    {{- with try (resources.GetRemote .src) -}}
+        {{- with .Err -}}
+            {{- warnf "background edge colour: %s" . -}}
+        {{- else -}}
+            {{- $image = .Value -}}
+        {{- end -}}
+    {{- end -}}
+{{- end -}}
+
+{{- if and $image (eq $image.MediaType.MainType "image") (ne $image.MediaType.SubType "svg") -}}
+    {{- /* A thin strip across the top centre, about what a phone shows of a `cover` image. */ -}}
+    {{- $strip := $image.Crop (printf "%dx%d Top" (int (math.Max 1 (div $image.Width 4))) (int (math.Max 1 (div $image.Height 40)))) -}}
+    {{- $hex := (index ($strip.Resize "1x1").Colors 0).ColorHex -}}
+    {{- $edge := slice -}}
+    {{- range slice 1 3 5 -}}
+        {{- $edge = $edge | append (float (int (printf "0x%s" (substr $hex . 2)))) -}}
+    {{- end -}}
+
+    {{- /* The tint is drawn over the image: tint * alpha + edge * (1 - alpha). */ -}}
+    {{- range $scheme, $tint := dict "light" .light "dark" .dark -}}
+        {{- $parts := findRE `[0-9.]+` $tint -}}
+        {{- if eq (len $parts) 4 -}}
+            {{- $alpha := float (index $parts 3) -}}
+            {{- $rgb := slice -}}
+            {{- range $i, $channel := $edge -}}
+                {{- $rgb = $rgb | append (int (math.Round (add (mul (float (index $parts $i)) $alpha) (mul $channel (sub 1.0 $alpha))))) -}}
+            {{- end -}}
+            {{- $result = merge $result (dict $scheme (printf "rgb(%d, %d, %d)" (index $rgb 0) (index $rgb 1) (index $rgb 2))) -}}
+        {{- end -}}
+    {{- end -}}
+{{- end -}}
+
+{{- return $result -}}

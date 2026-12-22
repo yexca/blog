@@ -79,6 +79,24 @@
             :root[data-scheme="dark"] {
                 --body-background-overlay: var(--body-background-overlay-dark);
             }
+            {{- /* Phones show the mobile image, so its top edge is the one to match. */ -}}
+            {{- $lightTint := "rgba(245, 245, 250, 0.38)" -}}
+            {{- $darkTint := "rgba(18, 18, 18, 0.48)" -}}
+            {{- with $background.light }}{{ with .tint }}{{ $lightTint = . }}{{ end }}{{ end -}}
+            {{- with $background.dark }}{{ with .tint }}{{ $darkTint = . }}{{ end }}{{ end -}}
+            {{- $edgeArgs := dict "src" (default $background.image $background.mobileImage) "local" $background.local "light" $lightTint "dark" $darkTint -}}
+            {{- with partialCached "helper/background-edge.html" $edgeArgs $edgeArgs.src $lightTint $darkTint }}
+                {{- with .light }}
+            :root {
+                --body-background-edge: {{ . | safeCSS }};
+            }
+                {{- end }}
+                {{- with .dark }}
+            :root[data-scheme="dark"] {
+                --body-background-edge: {{ . | safeCSS }};
+            }
+                {{- end }}
+            {{- end }}
         </style>
     {{- end -}}
 {{- end -}}
