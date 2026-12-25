@@ -2,7 +2,6 @@
 slug: 297
 title: 'ToDo 软件的浮动时间设计'
 description: '同样写着上午 9 点，吃药和跨国会议在换时区后的含义并不一样。ToDo 软件在跨时区下有什么设计呢'
-draft: true
 author: yexca
 date: '2026-12-25T20:18:00+09:00'
 categories:
