@@ -2959,6 +2959,33 @@
       "sourceHash": "sha256:7289a8a3e202cf2fb62e154b802350e4c5fd701066f8f7e8260bc0818fee5407",
       "promptVersion": 1
     },
+    "posts/2026/2026-12-25 YasumiFloatingTime.md": {
+      "translations": {
+        "en": {
+          "sourceHash": "sha256:3edc06a60ee98b98b44c311eea1ed92c3a5099182a538116fcbf48214f395b3b",
+          "status": "current",
+          "provider": "gemini-kano",
+          "model": "gemini-3.6-flash",
+          "updatedAt": "2026-12-25T11:21:59.369Z"
+        },
+        "ja": {
+          "sourceHash": "sha256:3edc06a60ee98b98b44c311eea1ed92c3a5099182a538116fcbf48214f395b3b",
+          "status": "current",
+          "provider": "gemini-kano",
+          "model": "gemini-3.6-flash",
+          "updatedAt": "2026-12-25T11:22:38.562Z"
+        },
+        "zh-tw": {
+          "sourceHash": "sha256:3edc06a60ee98b98b44c311eea1ed92c3a5099182a538116fcbf48214f395b3b",
+          "status": "current",
+          "provider": "gemini-kano",
+          "model": "gemini-3.6-flash",
+          "updatedAt": "2026-12-25T11:21:23.748Z"
+        }
+      },
+      "sourceHash": "sha256:3edc06a60ee98b98b44c311eea1ed92c3a5099182a538116fcbf48214f395b3b",
+      "promptVersion": 1
+    },
     "posts/Elasticsearch/2025-01-29-Elasticsearch-1.md": {
       "translations": {
         "en": {
@@ -6284,5 +6311,5 @@
       "promptVersion": 1
     }
   },
-  "updatedAt": "2026-12-22T11:41:01.453Z"
+  "updatedAt": "2026-12-25T11:22:38.633Z"
 }
