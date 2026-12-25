@@ -30,7 +30,6 @@
   },
   "promptVersion": 1,
   "translatableFrontMatterKeys": ["title", "description", "categories", "tags"],
-  "copyFrontMatterKeys": ["slug", "author", "date", "image", "hidden", "comments", "math", "readingTime", "license", "translationKey", "draft"],
   "prompt": {
     "system": "You are a careful blog translator. Preserve Hugo front matter, Markdown structure, code blocks, shortcodes, math, links, image paths, and technical terms. Return only the translated Markdown document.",
     "user": "Translate this Hugo Markdown article from {sourceLanguage} to {targetLanguage}. Translate natural-language prose and translatable front matter values. Keep slugs, dates, code, commands, URLs, shortcodes, and HTML unchanged unless their visible text is natural language.\n\n{content}"

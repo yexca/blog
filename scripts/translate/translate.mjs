@@ -28,119 +28,65 @@ if (!baseLocaleConfig) {
   throw new Error(`Missing base locale config for ${baseLocale}`);
 }
 
+const targetLocales = config.targetLocales.map((locale) => {
+  const localeConfig = config.locales[locale];
+  if (!localeConfig) {
+    throw new Error(`Missing target locale config for ${locale}`);
+  }
+  return { locale, ...localeConfig };
+});
+const translatableKeys = new Set(config.translatableFrontMatterKeys);
+
 const sourceRoot = path.resolve(root, baseLocaleConfig.contentDir);
 const sourceFiles = await collectSourceFiles(sourceRoot, config.sourceGlobs, config.excludeGlobs);
+const previousManifest = manifestFingerprint(manifest);
 const changedTargets = [];
 const skippedTargets = [];
 const protectedTargets = [];
 const failedTargets = [];
+const draftSources = [];
 let providers;
 
 for (const sourceFile of sourceFiles) {
   const relativePath = slash(path.relative(sourceRoot, sourceFile));
   const sourceContent = await fs.readFile(sourceFile, 'utf8');
+
+  // Drafts are never published, so translating them only wastes LLM calls. Their
+  // manifest entry stays untouched and they are translated once `draft` is removed.
+  if (isDraft(sourceContent)) {
+    draftSources.push(relativePath);
+    if (!initManifest) {
+      await Promise.all(targetLocales.map((target) => unpublishTarget(target, relativePath)));
+    }
+    continue;
+  }
+
   const sourceHash = contentHash(sourceContent, config.promptVersion);
   const sourceEntry = manifest.sources[relativePath] ?? { translations: {} };
   sourceEntry.sourceHash = sourceHash;
   sourceEntry.promptVersion = config.promptVersion;
 
-  for (const targetLocale of config.targetLocales) {
-    const targetLocaleConfig = config.locales[targetLocale];
-    if (!targetLocaleConfig) {
-      throw new Error(`Missing target locale config for ${targetLocale}`);
-    }
-
-    const targetFile = path.resolve(root, targetLocaleConfig.contentDir, relativePath);
-    const targetExists = await exists(targetFile);
-    const targetContent = targetExists ? await fs.readFile(targetFile, 'utf8') : undefined;
-    const translationLocked = targetContent !== undefined && readTranslationLocked(targetContent, targetFile);
-    const previous = sourceEntry.translations[targetLocale];
-
-    if (initManifest) {
-      sourceEntry.translations[targetLocale] = {
-        ...(translationLocked ? previous : {}),
-        sourceHash,
-        status: translationLocked ? 'protected' : targetExists ? 'current' : 'missing',
-        updatedAt: new Date().toISOString()
-      };
-      continue;
-    }
-
-    if (translationLocked) {
-      const protectedEntry = {
-        ...previous,
-        sourceHash,
-        status: 'protected'
-      };
-      if (previous?.status !== 'protected' || previous?.sourceHash !== sourceHash || !previous?.updatedAt) {
-        protectedEntry.updatedAt = new Date().toISOString();
-      }
-      sourceEntry.translations[targetLocale] = protectedEntry;
-      protectedTargets.push(`${targetLocale}:${relativePath}`);
-      continue;
-    }
-
-    // A previously protected translation must be refreshed once its lock is removed,
-    // even when the latest observed source hash was recorded while it was locked.
-    const current = previous?.status !== 'protected' && previous?.sourceHash === sourceHash && targetExists;
-    if (current) {
-      skippedTargets.push(`${targetLocale}:${relativePath}`);
-      continue;
-    }
-
-    if (checkOnly) {
-      changedTargets.push(`${targetLocale}:${relativePath}`);
-      continue;
-    }
-
-    try {
-      providers ??= loadProviders(providerEnvName);
-      const translated = await translateWithFallback({
-        providers,
-        sourceContent,
-        sourceLanguage: baseLocaleConfig.label,
-        targetLanguage: targetLocaleConfig.label
-      });
-      const output = withNotice(
-        translated.content,
-        resolveNoticeTemplate(config.noticeTemplate, targetLocale),
-        translated.provider.model
-      );
-      if (!dryRun) {
-        await fs.mkdir(path.dirname(targetFile), { recursive: true });
-        await fs.writeFile(targetFile, output, 'utf8');
-      }
-      sourceEntry.translations[targetLocale] = {
-        sourceHash,
-        status: 'current',
-        provider: translated.provider.name,
-        model: translated.provider.model,
-        updatedAt: new Date().toISOString()
-      };
-      changedTargets.push(`${targetLocale}:${relativePath}`);
-    } catch (error) {
-      failedTargets.push(`${targetLocale}:${relativePath}: ${error.message}`);
-      sourceEntry.translations[targetLocale] = {
-        sourceHash: previous?.sourceHash,
-        status: 'failed',
-        error: error.message,
-        updatedAt: new Date().toISOString()
-      };
-    }
-  }
+  await Promise.all(targetLocales.map((target) => processTarget({
+    target,
+    relativePath,
+    sourceContent,
+    sourceHash,
+    sourceEntry
+  })));
 
   manifest.sources[relativePath] = sourceEntry;
 }
 
 manifest.promptVersion = config.promptVersion;
-manifest.updatedAt = new Date().toISOString();
 
-if (!checkOnly && !dryRun) {
+// Leave the manifest alone when nothing changed, so CI does not commit a new timestamp.
+if (!checkOnly && !dryRun && manifestFingerprint(manifest) !== previousManifest) {
+  manifest.updatedAt = new Date().toISOString();
   await fs.mkdir(path.dirname(manifestPath), { recursive: true });
   await fs.writeFile(manifestPath, `${JSON.stringify(sortManifest(manifest), null, 2)}\n`, 'utf8');
 }
 
-console.log(`translate: sources=${sourceFiles.length} changed=${changedTargets.length} skipped=${skippedTargets.length} protected=${protectedTargets.length} failed=${failedTargets.length}`);
+console.log(`translate: sources=${sourceFiles.length} changed=${changedTargets.length} skipped=${skippedTargets.length} protected=${protectedTargets.length} drafts=${draftSources.length} failed=${failedTargets.length}`);
 if (changedTargets.length > 0) {
   console.log('changed targets:');
   for (const item of changedTargets) console.log(`- ${item}`);
@@ -149,10 +95,116 @@ if (protectedTargets.length > 0) {
   console.log('protected targets:');
   for (const item of protectedTargets) console.log(`- ${item}`);
 }
+if (draftSources.length > 0) {
+  console.log('draft sources (not translated):');
+  for (const item of draftSources) console.log(`- ${item}`);
+}
 if (failedTargets.length > 0) {
   console.error('failed targets:');
   for (const item of failedTargets) console.error(`- ${item}`);
   process.exitCode = 1;
+}
+
+async function processTarget({ target, relativePath, sourceContent, sourceHash, sourceEntry }) {
+  const targetLocale = target.locale;
+  const targetName = `${targetLocale}:${relativePath}`;
+  const targetFile = path.resolve(root, target.contentDir, relativePath);
+  const targetExists = await exists(targetFile);
+  const targetContent = targetExists ? await fs.readFile(targetFile, 'utf8') : undefined;
+  const translationLocked = targetContent !== undefined && readTranslationLocked(targetContent, targetFile);
+  const previous = sourceEntry.translations[targetLocale];
+
+  if (initManifest) {
+    sourceEntry.translations[targetLocale] = {
+      ...(translationLocked ? previous : {}),
+      sourceHash,
+      status: translationLocked ? 'protected' : targetExists ? 'current' : 'missing',
+      updatedAt: new Date().toISOString()
+    };
+    return;
+  }
+
+  if (translationLocked) {
+    const protectedEntry = {
+      ...previous,
+      sourceHash,
+      status: 'protected'
+    };
+    if (previous?.status !== 'protected' || previous?.sourceHash !== sourceHash || !previous?.updatedAt) {
+      protectedEntry.updatedAt = new Date().toISOString();
+    }
+    sourceEntry.translations[targetLocale] = protectedEntry;
+    protectedTargets.push(targetName);
+    return;
+  }
+
+  // A previously protected translation must be refreshed once its lock is removed,
+  // even when the latest observed source hash was recorded while it was locked.
+  // A failed one must be retried for the same reason.
+  const current = !['protected', 'failed'].includes(previous?.status)
+    && previous?.sourceHash === sourceHash
+    && targetExists;
+  if (current) {
+    if (!isDraft(targetContent)) {
+      skippedTargets.push(targetName);
+      return;
+    }
+    // The source was a draft for a while and is back unchanged: publish the
+    // existing translation again instead of paying for a new one.
+    if (!checkOnly && !dryRun) await fs.writeFile(targetFile, withDraftFlag(targetContent, false), 'utf8');
+    changedTargets.push(targetName);
+    return;
+  }
+
+  if (checkOnly) {
+    changedTargets.push(targetName);
+    return;
+  }
+
+  try {
+    providers ??= loadProviders(providerEnvName);
+    const translated = await translateWithFallback({
+      providers,
+      sourceContent,
+      sourceLanguage: baseLocaleConfig.label,
+      targetLanguage: target.label
+    });
+    const output = withNotice(
+      translated.content,
+      resolveNoticeTemplate(config.noticeTemplate, targetLocale),
+      translated.provider.model
+    );
+    if (!dryRun) {
+      await fs.mkdir(path.dirname(targetFile), { recursive: true });
+      await fs.writeFile(targetFile, output, 'utf8');
+    }
+    sourceEntry.translations[targetLocale] = {
+      sourceHash,
+      status: 'current',
+      provider: translated.provider.name,
+      model: translated.provider.model,
+      updatedAt: new Date().toISOString()
+    };
+    changedTargets.push(targetName);
+  } catch (error) {
+    failedTargets.push(`${targetName}: ${error.message}`);
+    sourceEntry.translations[targetLocale] = {
+      sourceHash: previous?.sourceHash,
+      status: 'failed',
+      error: error.message,
+      updatedAt: new Date().toISOString()
+    };
+  }
+}
+
+// Turning a published article back into a draft must also hide its translations.
+async function unpublishTarget(target, relativePath) {
+  const targetFile = path.resolve(root, target.contentDir, relativePath);
+  if (!await exists(targetFile)) return;
+  const targetContent = await fs.readFile(targetFile, 'utf8');
+  if (isDraft(targetContent) || readTranslationLocked(targetContent, targetFile)) return;
+  if (!checkOnly && !dryRun) await fs.writeFile(targetFile, withDraftFlag(targetContent, true), 'utf8');
+  changedTargets.push(`${target.locale}:${relativePath}`);
 }
 
 function getArgValue(name) {
@@ -249,7 +301,8 @@ async function translateWithFallback({ providers, sourceContent, sourceLanguage,
   const errors = [];
   for (const provider of providers) {
     try {
-      const content = await translate(provider, sourceContent, sourceLanguage, targetLanguage);
+      const translated = await translate(provider, sourceContent, sourceLanguage, targetLanguage);
+      const content = mergeFrontMatter(sourceContent, translated);
       return { content, provider };
     } catch (error) {
       errors.push(`${provider.name}: ${error.message}`);
@@ -354,6 +407,60 @@ function withNotice(content, template, model) {
   return `${frontMatter}\n\n${notice}\n\n${bodyWithoutOldNotice}`;
 }
 
+function splitFrontMatter(content) {
+  const match = normalizeNewlines(content).match(/^---\n([\s\S]*?)\n---[ \t]*(?:\n([\s\S]*))?$/);
+  return match ? { blocks: parseFrontMatterBlocks(match[1]), body: match[2] ?? '' } : undefined;
+}
+
+// Splits front matter into raw text blocks, one per top-level key or comment, so
+// values can be copied verbatim without parsing and re-serializing YAML.
+function parseFrontMatterBlocks(frontMatter) {
+  const blocks = [];
+  for (const line of frontMatter.split('\n')) {
+    const key = line.match(/^([A-Za-z_][\w-]*)\s*:/)?.[1];
+    if (key || line.startsWith('#') || blocks.length === 0) {
+      blocks.push({ key, text: line });
+    } else {
+      blocks.at(-1).text += `\n${line}`;
+    }
+  }
+  return blocks;
+}
+
+function joinFrontMatter(blocks, body) {
+  return `---\n${blocks.map((block) => block.text).join('\n')}\n---\n${body}`;
+}
+
+// Only the translatable values come from the LLM. Everything else (slug, date,
+// draft, comments, ...) is copied from the source, so it can never drift.
+function mergeFrontMatter(sourceContent, translatedContent) {
+  const source = splitFrontMatter(sourceContent);
+  if (!source) return translatedContent;
+  const translated = splitFrontMatter(translatedContent);
+  if (!translated) throw new Error('Translated content has no front matter');
+
+  const translatedBlocks = new Map(translated.blocks.map((block) => [block.key, block]));
+  const blocks = source.blocks.map((block) => {
+    if (!translatableKeys.has(block.key)) return block;
+    const translatedBlock = translatedBlocks.get(block.key);
+    if (!translatedBlock) throw new Error(`Translated content is missing front matter key: ${block.key}`);
+    return translatedBlock;
+  });
+  return joinFrontMatter(blocks, translated.body);
+}
+
+function isDraft(content) {
+  return splitFrontMatter(content)?.blocks
+    .some((block) => /^draft\s*:\s*true\s*(?:#.*)?$/i.test(block.text)) ?? false;
+}
+
+function withDraftFlag(content, draft) {
+  const { blocks, body } = splitFrontMatter(content);
+  const kept = blocks.filter((block) => block.key !== 'draft');
+  if (draft) kept.push({ key: 'draft', text: 'draft: true' });
+  return joinFrontMatter(kept, body);
+}
+
 function readTranslationLocked(content, file) {
   const frontMatterMatch = content.match(/^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/);
   if (!frontMatterMatch) return false;
@@ -406,6 +513,11 @@ async function exists(file) {
   } catch {
     return false;
   }
+}
+
+function manifestFingerprint(value) {
+  const { promptVersion, sources } = sortManifest(value);
+  return JSON.stringify({ promptVersion, sources });
 }
 
 function sortManifest(value) {

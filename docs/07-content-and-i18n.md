@@ -39,6 +39,13 @@ Translation automation lives in:
 The manifest tracks source hashes and translation state. Do not hand-edit it
 unless you are repairing known bad state.
 
+Only the front matter keys in `translatableFrontMatterKeys` are taken from the
+LLM output. Every other key and comment is copied from the source article.
+
+Articles with `draft: true` are not translated. Turning a published article back
+into a draft also sets `draft: true` on its translations; removing the flag
+publishes them again.
+
 To keep a manually edited translation from being replaced when the source
 article changes, add this custom field to that translated article's front
 matter:

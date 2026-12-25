@@ -17,6 +17,20 @@ docker run --rm -it -p 1313:1313 -v "${PWD}:/src" -w /src blog-hugo:0.166.0 hugo
 docker run --rm -v "${PWD}:/src" -w /src blog-hugo:0.166.0 hugo --gc --minify
 ```
 
+## Automatic Deployment
+
+A push to `main` runs up to two workflows in `.github/workflows/`:
+
+- `translate.yml` runs when translation inputs change (mainly
+  `content/zh-cn/posts/`). It pushes every finished translation, then fails the
+  run if any language failed. Re-run it to retry only the missing ones.
+- `deploy.yml` builds and publishes the site. When translation inputs changed it
+  waits for `translate.yml` to finish, and it deploys even if a translation
+  failed. It does not deploy after a cancelled translation run.
+
+If an article does not show up on the site, open the latest deploy run: its
+summary lists every file that still has `draft: true`.
+
 ## Performance Report
 
 ```powershell

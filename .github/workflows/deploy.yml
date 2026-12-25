@@ -9,7 +9,12 @@ on:
       - Translate Content
     types:
       - completed
+    branches:
+      - main
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   should-deploy:
@@ -21,44 +26,46 @@ jobs:
     steps:
       - name: Checkout source
         if: github.event_name == 'push'
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 2
+        uses: actions/checkout@v7
 
       - name: Decide whether to deploy
         id: decision
         shell: bash
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          TRANSLATE_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
         run: |
           set -euo pipefail
 
-          deploy=false
-          reason="unknown"
+          deploy=true
+          reason="manual dispatch"
 
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            deploy=true
-            reason="manual dispatch"
-          elif [ "${{ github.event_name }}" = "workflow_run" ]; then
-            if [ "${{ github.event.workflow_run.conclusion }}" = "success" ]; then
-              deploy=true
-              reason="translate workflow succeeded"
-            else
-              deploy=false
-              reason="translate workflow did not succeed"
-            fi
-          elif [ "${{ github.event_name }}" = "push" ]; then
-            if [ "${{ github.event.head_commit.message }}" = "chore(post): update translated content" ]; then
-              deploy=false
-              reason="translated content commit from GITHUB_TOKEN does not trigger deploy"
+          if [ "$GITHUB_EVENT_NAME" = "workflow_run" ]; then
+            case "$TRANSLATE_CONCLUSION" in
+              cancelled | skipped)
+                deploy=false
+                reason="translate workflow was $TRANSLATE_CONCLUSION"
+                ;;
+              *)
+                # A failed translation must not hold back the source article.
+                reason="translate workflow finished: $TRANSLATE_CONCLUSION"
+                ;;
+            esac
+          elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            # Compare the whole push, not just its last commit, to match how the
+            # translate workflow evaluates its path filter.
+            if ! git fetch --no-tags --depth=1 origin "$BEFORE_SHA"; then
+              reason="previous commit is unavailable; deploy to be safe"
             else
               # Use NUL-delimited raw paths so non-ASCII filenames are not
               # C-quoted by Git before the translation-input check.
-              if git diff --name-only -z HEAD^ HEAD |
-                grep -zEq '^(content/zh-cn/posts/|translation/translate\.config\.json$|scripts/translate/|\.github/workflows/translate\.yml$)'; then
+              changed_files="$(mktemp)"
+              git diff --name-only -z "$BEFORE_SHA" HEAD > "$changed_files"
+              if grep -zEq '^(content/zh-cn/posts/|translation/translate\.config\.json$|scripts/translate/|\.github/workflows/translate\.yml$)' "$changed_files"; then
                 deploy=false
                 reason="translation inputs changed; wait for translation workflow"
               else
-                deploy=true
-                reason="non-translated-source push"
+                reason="no translation inputs changed"
               fi
             fi
           fi
@@ -71,15 +78,50 @@ jobs:
     needs: should-deploy
     if: needs.should-deploy.outputs.deploy == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Deploy one build at a time so an older build cannot overwrite a newer one.
+    # Set on the job, not the workflow: runs that decide not to deploy must not
+    # replace a deploy that is waiting in the queue.
+    concurrency:
+      group: deploy-blog-web
+      cancel-in-progress: false
 
     steps:
       - name: Checkout source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: main
 
+      - name: Report drafts
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          drafts="$(find content -name '*.md' -print0 | sort -z | xargs -0 awk '
+            FNR == 1 { in_front_matter = ($0 ~ /^---[ \t\r]*$/); next }
+            /^---[ \t\r]*$/ { in_front_matter = 0 }
+            in_front_matter && tolower($0) ~ /^draft[ \t]*:[ \t]*true[ \t\r]*(#.*)?$/ { print FILENAME }
+          ')"
+
+          if [ -z "$drafts" ]; then
+            echo "No drafts"
+            exit 0
+          fi
+
+          {
+            echo "### Not published (draft: true)"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          while IFS= read -r file; do
+            echo "::warning title=Draft not published::$file"
+            echo "- \`$file\`" >> "$GITHUB_STEP_SUMMARY"
+          done <<< "$drafts"
+
+      # Third-party actions are pinned to a commit because they run in the same
+      # job as PERSONAL_TOKEN.
       - name: Setup Hugo
-        uses: peaceiris/actions-hugo@v3
+        uses: peaceiris/actions-hugo@d1c81a15d4e6dca7086a17b9c2565cb70fd576bf # v3.3.0
         with:
           hugo-version: '0.166.0'
           extended: true
@@ -88,7 +130,7 @@ jobs:
         run: hugo --gc --minify
 
       - name: Deploy to blogWeb repo
-        uses: peaceiris/actions-gh-pages@v4
+        uses: peaceiris/actions-gh-pages@84c30a85c19949d7eee79c4ff27748b70285e453 # v4.1.0
         with:
           external_repository: yexca/blog-web
           publish_branch: main  # blogWeb 的分支
