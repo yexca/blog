@@ -1,7 +1,7 @@
 ---
-slug: 296
+slug: 297
 title: 'Floating Time Design in ToDo Apps'
-description: 'Even if both say 9 AM, taking medication and attending an international meeting mean very different things after changing time zones. What designs do ToDo apps have for cross-time-zone scenarios?'
+description: 'Even if both specify 9:00 AM, taking medication and attending a cross-border meeting carry very different meanings after switching time zones. How do ToDo apps handle design across time zones?'
 draft: true
 author: yexca
 date: '2026-12-25T20:18:00+09:00'
@@ -14,24 +14,24 @@ tags:
 
 {{< notice >}} This article was translated by gemini-3.6-flash {{< /notice >}}
 
-[yasumi](https://github.com/yexca/yasumi-project-deploy) is a project I planned to write for practice after learning Go. However, it was put on hold because I had to prepare for exams. Later on, during the early days of getting into vibe coding, I thought of bringing it back up. In terms of feature design, it was almost identical to other ToDo apps, except it added an "Inspiration Pool" feature that TickTick and Todoist lacked at the time (I originally thought I came up with an independent deadline feature, but since I hadn't used Todoist before, I didn't know it actually had a deadline type—though it's premium-only). In the end, considering the high maintenance cost of cross-platform support, it was shelved again.
+[yasumi](https://github.com/yexca/yasumi-project-deploy) was a practice project I planned to write after learning Go. However, it was shelved due to preparing for exams. Later, during the early days of getting into vibe coding, I thought of bringing it back up. In terms of feature design, it is almost identical to other ToDo apps, mainly adding an "Idea Pool" feature that TickTick and Todoist didn't have at the time (I originally thought of having a separate deadline feature; having never used Todoist before, I didn't know it already had a deadline type, albeit exclusive to paid members). But considering the maintenance cost of supporting all platforms was too high, it was eventually shelved again.
 
-However, one of the more interesting aspects during the design of this app was the handling of time. I hadn't paid much attention to this when using TickTick before, but while designing it myself, I suddenly wondered: what happens if the user changes time zones? I had GPT-5.5 search for how apps handled it at the time and discovered the concept of "floating time." This article introduces that design.
+However, one interesting aspect during the software design process was the handling of time. I hadn't paid attention to this when using TickTick before, but while designing my own app, I suddenly wondered how it should behave if I crossed time zones. I asked GPT-5.5 at the time to search for how existing apps handled it and discovered the concept of **floating time**. This article introduces that design.
 
 ## Two 9 o'Clocks
 
-Suppose I am currently in Tokyo, and I have two items in my ToDo list:
+Suppose I am currently in Tokyo and have two tasks in my ToDo list:
 
 - Take medicine every day at 9:00 AM
-- Attend a meeting with colleagues (or take a class) on June 5 at 9:00 AM
+- Attend a meeting (or class) with colleagues on June 5 at 9:00 AM
 
-If I fly to New York: for taking medicine, it should still remain at 9:00 AM New York time, rather than staying locked to Tokyo time and shifting to 8:00 PM every evening. Meetings or classes are the opposite; the scheduled event time does not shift just because I traveled, so the meeting will still take place at 8:00 PM on June 4, New York time.
+Now suppose I fly to New York. For taking medicine, it should remain 9:00 AM New York time, rather than staying tied to Tokyo time and changing to 8:00 PM every evening. The meeting or class, on the other hand, is the opposite: its scheduled time shouldn't change just because I traveled, so the event should still take place at 8:00 PM on June 4, New York time.
 
-Both tasks share the exact same "9:00 AM," but conceptually, after switching time zones, one should adapt to local time while the other should remain locked to the original absolute time.
+Both tasks specify the same "9:00 AM", but conceptually, after changing time zones, one should adjust while the other should remain unchanged.
 
 ## The UTC Time Approach
 
-To address this issue, a common thought is to attach time zone info when saving the timestamp, or simply store it in UTC and convert it to the user's local time whenever their time zone changes. For example, when I originally coded it by hand (in the early stage when I intended it to be my first project after learning Go, before shelving it for exams), I split it into two fields:
+To solve this issue, the common approach is to attach a time zone when saving the timestamp or simply store everything in UTC, converting it to local user time whenever the user's time zone changes. For instance, when I wrote my code manually early on (this app was initially hand-coded as my first project after learning Go, though shelved due to exam prep), I separated them into two time fields:
 
 ```go
 type Task struct {
@@ -41,36 +41,36 @@ type Task struct {
 }
 ```
 
-This works perfectly for meetings or classes, but the task for taking medication would inadvertently be changed to 8:00 PM every evening.
+This works perfectly for meetings or classes, but for daily medication, it would incorrectly shift the task to 8:00 PM every evening.
 
 ## How Existing Apps Do It
 
-During my vibe coding phase, I mainly referenced TickTick and Todoist. The documentation for both platforms categorizes timed tasks into two types:
+During vibe coding, I mainly referenced TickTick and Todoist. The documentation for both apps categorizes timed tasks into two types:
 
-- Fixed Time: When changing time zones, the displayed time converts accordingly. Suitable for meetings.
-- Floating Time: Displays the exact same clock time wherever you go. Suitable for daily routines like taking medicine or exercising.
+- **Fixed Time**: When changing time zones, the displayed time is converted accordingly. Suitable for meetings.
+- **Floating Time**: Displays the exact same time regardless of where you travel. Suitable for daily routines like taking medicine or exercising.
 
-The main difference lies in the entry point. [Todoist](https://www.todoist.com/help/articles/set-a-fixed-time-or-floating-time-for-a-task-YUYVp27q) uses floating time by default, requiring you to manually switch a specific task to fixed time when needed. [TickTick](https://help.ticktick.com/articles/7082251620645339136), on the other hand, requires enabling the time zone feature in settings first before the option appears when setting task times.
+The primary difference lies in the default entry point. [Todoist](https://www.todoist.com/help/articles/set-a-fixed-time-or-floating-time-for-a-task-YUYVp27q) defaults to floating time, allowing individual tasks to be set to fixed time when needed. [TickTick](https://help.ticktick.com/articles/7082251620645339136) requires enabling the time zone feature in settings first before the option appears during task creation.
 
-> Note: This section references help pages fetched by Opus 5.6 in December 2026. It might differ from what I saw when designing the software in June, as GPT-5.5 only informed me of the concept of floating time back then without full details—a nice testament to LLMs getting better and more comprehensive over time.
+> This section references help pages fetched by Opus5.6 in December 2026, which may differ from what I saw when designing the app back in June. When I asked GPT-5.5 to search at the time, it only gave me the basic concept of floating time without full details—a testament to LLM improvements becoming more comprehensive over time.
 
 ## yasumi's Design at the Time
 
-At the time, I had GPT-5.5 reference these practices while treating tasks without specific times as a separate type:
+I had GPT-5.5 reference those practices while treating untimed dates as a separate type:
 
-| Type | Example | Storage Method | After Changing Time Zone |
+| Type | Example | Storage Format | After Changing Time Zone |
 | --- | --- | --- | --- |
-| Date only `date_only` | Submit report on June 5 | `YYYY-MM-DD` | Still June 5 |
-| Floating time `floating` | Take medicine at 9:00 | Local Date + Local Time | Still local 9:00 |
-| Fixed time `fixed` | Online meeting | UTC timestamp + Original Time Zone | Converted to local time |
+| Date only (`date_only`) | Submit report on June 5 | `YYYY-MM-DD` | Still June 5 |
+| Floating time (`floating`) | Take medicine at 9:00 | Local date + Local time | Still 9:00 local time |
+| Fixed time (`fixed`) | Online meeting | UTC timestamp + Original timezone | Converted to local time |
 
-According to this design, any new task created in Yasumi with a time specified defaults to floating time. Fixed time is reserved for events with explicit external time constraints, such as meetings imported from a calendar later on.
+According to this design, newly created tasks in Yasumi with a specified time defaulted to floating time. Fixed time was reserved for events with a clear external schedule, such as meetings imported from a calendar later on.
 
-However, there is actually a problem here with the "Date only" type. If a report is due before June 5, 23:59 Tokyo time, traveling to New York shouldn't shift the deadline to June 5, 23:59 New York time; logically, it should become June 5, 10:59 New York time.
+However, there was actually a flaw here regarding the "Date only" type. If a report is due before 23:59 on June 5 Tokyo time, moving to New York shouldn't shift the deadline to 23:59 on June 5 New York time—it should naturally correspond to 10:59 AM on June 5, New York time.
 
-## Challenges in Time Design
+## Issues in Time Design
 
-Beyond the issue mentioned in the previous section, cross-time-zone design in ToDo apps is actually a topic well worth studying. For instance, both TickTick and Todoist feature natural language keyword detection like "meeting at 4 PM today" or "go to the cafe tomorrow at 10 AM." This requires determining the baseline for "today"—only when "today" is established can "tomorrow" be determined. For example, at the exact same moment:
+Beyond the issue mentioned above, cross-timezone design in ToDo apps is a topic worthy of deep study. For example, apps like TickTick and Todoist use natural language parsing for keywords like "Meeting today at 4 PM" or "Go to cafe tomorrow at 10 AM". This requires determining the anchor for "today"; only once "today" is established can "tomorrow" be resolved. For example, at the exact same instant:
 
 ```markdown
 UTC         2026-06-15 23:30
@@ -78,8 +78,8 @@ Asia/Tokyo  2026-06-16 08:30
 New_York    2026-06-15 19:30
 ```
 
-It is already the morning of June 16 in Tokyo, while New York is still on the evening of June 15. Yasumi's design at the time was to introduce an "app time zone," which defaults to following the device so that these "relative dates" align with real-world user experience based on that time zone—after all, nobody lives in New York on Tokyo time.
+Tokyo is already on the morning of June 16, while New York is still on the evening of June 15. Yasumi's design back then introduced an application time zone that defaulted to following the device settings, ensuring these "relative dates" matched actual user experience based on that time zone—after all, nobody lives on Tokyo time while in New York.
 
 ## Final Thoughts
 
-Of course, in actual development and design, you will encounter even more time-related issues—such as quick-add ambiguities like `06/07`, which could mean `2026-06-07` or `2026-07-06` depending on regional language conventions. Yasumi's issues go beyond just these, and I currently don't have the capacity to maintain this half-finished project, so I don't recommend using it either.
+Of course, in actual development and design, you will encounter even more time-related issues, such as quick-add parsing ambiguity for `06/07` depending on regional locale habits (`2026-06-07` vs. `2026-07-06`). Yasumi has more issues than just these, and I currently don't have the bandwidth to maintain this unfinished project, so I wouldn't recommend using it.
