@@ -2986,6 +2986,33 @@
       "sourceHash": "sha256:fa978486f7b88ed24cb225bc36625d0d631fb7c243fc5a9ae598d458359aed91",
       "promptVersion": 1
     },
+    "posts/2026/2026-12-31 2026-Summary.md": {
+      "translations": {
+        "en": {
+          "sourceHash": "sha256:ff9544982bf46cb5ec41844216619c8231e89b2f9816de335be7df79f6e77b82",
+          "status": "current",
+          "provider": "deepseek",
+          "model": "deepseek-flash",
+          "updatedAt": "2026-12-30T17:23:12.020Z"
+        },
+        "ja": {
+          "sourceHash": "sha256:ff9544982bf46cb5ec41844216619c8231e89b2f9816de335be7df79f6e77b82",
+          "status": "current",
+          "provider": "gemini-kano",
+          "model": "gemini-3.6-flash",
+          "updatedAt": "2026-12-30T17:18:03.851Z"
+        },
+        "zh-tw": {
+          "sourceHash": "sha256:ff9544982bf46cb5ec41844216619c8231e89b2f9816de335be7df79f6e77b82",
+          "status": "current",
+          "provider": "gemini-kano",
+          "model": "gemini-3.6-flash",
+          "updatedAt": "2026-12-30T17:17:35.319Z"
+        }
+      },
+      "sourceHash": "sha256:ff9544982bf46cb5ec41844216619c8231e89b2f9816de335be7df79f6e77b82",
+      "promptVersion": 1
+    },
     "posts/Elasticsearch/2025-01-29-Elasticsearch-1.md": {
       "translations": {
         "en": {
@@ -6311,5 +6338,5 @@
       "promptVersion": 1
     }
   },
-  "updatedAt": "2026-12-25T12:05:19.494Z"
+  "updatedAt": "2026-12-30T17:23:12.078Z"
 }
