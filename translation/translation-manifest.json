@@ -3013,6 +3013,33 @@
       "sourceHash": "sha256:ff9544982bf46cb5ec41844216619c8231e89b2f9816de335be7df79f6e77b82",
       "promptVersion": 1
     },
+    "posts/2027/2027-01-01 forgejo.md": {
+      "translations": {
+        "en": {
+          "sourceHash": "sha256:5a5d1670f1a706923f4e75a9b30c5f9a97c7426e3297996605d36df79da06ed4",
+          "status": "current",
+          "provider": "gemini-kano",
+          "model": "gemini-3.6-flash",
+          "updatedAt": "2027-01-01T02:03:38.981Z"
+        },
+        "ja": {
+          "sourceHash": "sha256:5a5d1670f1a706923f4e75a9b30c5f9a97c7426e3297996605d36df79da06ed4",
+          "status": "current",
+          "provider": "gemini-kano",
+          "model": "gemini-3.6-flash",
+          "updatedAt": "2027-01-01T02:03:49.000Z"
+        },
+        "zh-tw": {
+          "sourceHash": "sha256:5a5d1670f1a706923f4e75a9b30c5f9a97c7426e3297996605d36df79da06ed4",
+          "status": "current",
+          "provider": "gemini-kano",
+          "model": "gemini-3.6-flash",
+          "updatedAt": "2027-01-01T02:03:39.405Z"
+        }
+      },
+      "sourceHash": "sha256:5a5d1670f1a706923f4e75a9b30c5f9a97c7426e3297996605d36df79da06ed4",
+      "promptVersion": 1
+    },
     "posts/Elasticsearch/2025-01-29-Elasticsearch-1.md": {
       "translations": {
         "en": {
@@ -6338,5 +6365,5 @@
       "promptVersion": 1
     }
   },
-  "updatedAt": "2026-12-30T17:23:12.078Z"
+  "updatedAt": "2027-01-01T02:03:49.057Z"
 }
